@@ -6,12 +6,13 @@
   const toggle = find('.toggle');
   const header = find('#topo');
   const mobile = matchMedia('(max-width: 980px)');
-  const quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  const root = document.documentElement;
   const links = [...document.querySelectorAll('#menu a, .contact-link')];
   const sections = links.map(a => find(a.hash));
 
   function setOpen(open) {
     menu.hidden = mobile.matches && !open;
+    menu.inert = menu.hidden;
     toggle.setAttribute('aria-expanded', String(open));
     if (open) {
       menu.scrollTop = 0;
@@ -23,6 +24,8 @@
     setOpen(false);
   }
   syncMenu();
+  document.addEventListener('pointerdown', () => { root.dataset.input = 'pointer'; }, { passive:true });
+  document.addEventListener('keydown', () => { root.dataset.input = 'keyboard'; });
   mobile.addEventListener('change', syncMenu);
   toggle.addEventListener('click', () => setOpen(menu.hidden));
   document.addEventListener('keydown', event => {
@@ -33,7 +36,15 @@
   });
   document.addEventListener('click', event => {
     if (event.target.closest('.toggle')) return;
-    if (!header.contains(event.target) || event.target.closest('a')) setOpen(false);
+    const link = event.target.closest('a');
+    if (mobile.matches && !menu.hidden && link && menu.contains(link)) {
+      const section = sections[links.indexOf(link)];
+      if (section) {
+        section.setAttribute('tabindex', '-1');
+        section.focus({ preventScroll:true });
+      }
+    }
+    if (!header.contains(event.target) || link) setOpen(false);
   });
   document.addEventListener('focusin', event => {
     if (!header.contains(event.target) && mobile.matches && !menu.hidden) setOpen(false);
@@ -75,16 +86,6 @@
   }
   tick();
   setInterval(tick, 15000);
-  if (!quiet.matches && 'IntersectionObserver' in window) {
-    const reveal = new IntersectionObserver(entries => {
-      for (const hit of entries) {
-        if (!hit.isIntersecting) continue;
-        hit.target.classList.add('entered');
-        reveal.unobserve(hit.target);
-      }
-    }, { rootMargin:'0px 0px -3% 0px' });
-    document.querySelectorAll('.section .heading, .skill, .timeline article, .project').forEach(el => reveal.observe(el));
-  }
 
   const form = find('#form');
   const endpoint = form.dataset.endpoint;
@@ -96,10 +97,15 @@
   const feedback = find('#copy-status');
   form.hidden = false;
   copy.hidden = false;
+  let copyTimer;
   copy.addEventListener('click', async () => {
+    clearTimeout(copyTimer);
+    delete copy.dataset.copied;
     try {
       await navigator.clipboard.writeText(email);
+      copy.dataset.copied = 'true';
       feedback.textContent = 'E-mail copiado.';
+      copyTimer = setTimeout(() => { delete copy.dataset.copied; }, 2500);
     } catch {
       const range = document.createRange();
       range.selectNodeContents(find('.email a'));
