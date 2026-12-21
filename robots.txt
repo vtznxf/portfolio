@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://vtznxf.github.io/portfolio/sitemap.xml
